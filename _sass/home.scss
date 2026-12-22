@@ -1,0 +1,249 @@
+// Home page only. Everything is scoped to .home-page so posts are unaffected.
+
+@font-face {
+  font-family: "Martian Mono";
+  src: url("fonts/martian-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+.home-page {
+  --ink: #12211b;
+  --muted: #55655d;
+  --line: #d5dfd9;
+  --green: #0b6b4b;
+  --mono: "Martian Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  background: #fbfdfc;
+  color: var(--ink);
+
+  a, a:visited { color: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 4px;
+    border-radius: 3px;
+  }
+}
+
+.home-wrap {
+  box-sizing: border-box;
+  width: 100%; // minima's body is a flex column, which would shrink this
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 48px 24px 96px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ---- Logit lens ----
+.lens {
+  container-type: inline-size;
+  font-family: var(--mono);
+  cursor: default;
+}
+
+.lens-row,
+.home-page .lens-name {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+}
+
+.lens-layers {
+  min-height: 8 * 27px; // reserve the space so nothing shifts when JS fills it
+}
+
+.lens-row {
+  height: 27px;
+  padding-bottom: 2px;
+  box-sizing: border-box;
+  opacity: 0;
+
+  &.is-on { opacity: 1; }
+}
+
+.lens-cell {
+  display: grid;
+  place-items: center;
+  margin-right: 2px;
+  font-size: 12px;
+  line-height: 1;
+  // --p is how sure this layer is of the letter, 0 to 100
+  background: color-mix(in oklab, #0b6b4b calc(var(--p) * 1%), #edf3ef);
+  color: #4d5e55;
+  transition: filter .15s;
+
+  &.is-sure { color: #fff; }
+}
+
+.lens-row:hover .lens-cell { filter: brightness(.9); }
+
+.home-page .lens-name {
+  position: relative;
+  margin: 0;
+  font-weight: 700;
+  font-size: 40px;
+  font-size: calc(100cqw / var(--cols) * 1.12);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.lens-letter {
+  text-align: center;
+  white-space: pre;
+
+  &.is-guess { color: #8ba497; }
+}
+
+// ---- Intro ----
+.home-intro {
+  max-width: 620px;
+  margin-top: 20px;
+
+  > p:first-child {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  margin-top: 18px;
+}
+
+.home-page .home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+
+  &:hover, &[aria-expanded="true"] { color: var(--green); text-decoration: none; }
+}
+
+.email-panel {
+  margin: 8px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 18px;
+    margin: 0;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .email-label { width: 68px; color: var(--muted); font-size: 15px; }
+  .email-text { flex: 1 1 auto; overflow-wrap: anywhere; }
+
+  button {
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--green);
+    cursor: pointer;
+
+    &:hover { text-decoration: underline; }
+  }
+
+  .email-copy { min-width: 56px; text-align: left; }
+}
+
+.home-note { color: var(--muted); font-size: 15px; }
+
+// ---- Posts ----
+.home-posts {
+  margin-top: 64px;
+
+  h2 {
+    margin: 0 0 14px;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+
+  ol { margin: 0; list-style: none; }
+  li { margin: 0; border-top: 1px solid var(--line); }
+
+  a {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 4px 24px;
+    padding: 22px 0;
+
+    &:hover { text-decoration: none; }
+    &:hover .post-headline { color: var(--green); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  }
+}
+
+.post-when {
+  display: flex;
+  flex-direction: column;
+  padding-top: 3px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.post-headline {
+  display: block;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+.post-deck {
+  display: block;
+  margin-top: 4px;
+  max-width: 60ch;
+  color: var(--muted);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+// ---- Entrance. CSS only, so the text shows up even if the script fails. ----
+@media (prefers-reduced-motion: no-preference) {
+  .home-intro, .home-posts { animation: home-rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+  .home-intro { animation-delay: .55s; }
+  .home-posts { animation-delay: .8s; }
+}
+
+@keyframes home-rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@media (max-width: 600px) {
+  .home-wrap { padding: 24px 18px 64px; }
+  .lens-layers { min-height: 8 * 22px; }
+  .lens-row { height: 22px; }
+  .lens-cell { font-size: 10px; margin-right: 1px; }
+  .home-intro > p:first-child { font-size: 18px; }
+  .email-panel .email-text { flex-basis: calc(100% - 86px); }
+  .email-panel .email-copy { margin-left: 86px; }
+  .home-posts { margin-top: 48px; }
+  .home-posts a { grid-template-columns: minmax(0, 1fr); padding: 18px 0; }
+  .post-when { flex-direction: row; gap: 14px; padding: 0; }
+}
