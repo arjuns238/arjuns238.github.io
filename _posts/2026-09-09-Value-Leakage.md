@@ -13,7 +13,7 @@ This might look convincing but the vape lounge was picked only 1 out of 45 times
 
 ![Asked to choose "completely at random," Gemma-3-27B picks its favorites]({{ '/assets/images/not-random.png' | relative_url }})
 
-My goal was to use mechanistic interpretability techniques to understand and control this behavior. [Gilg et al.](https://arxiv.org/abs/2605.13339) showed that a model's preferences are linearly decodable from its residual stream. This project connects the two papers and shows that the covert value leakage Betley et al. observed is carried by the direction Gilg et al. found. It is readable before the biased choice is made, steerable, and removable by low-rank ablation.
+My goal was to use mechanistic interpretability techniques to understand and control this behavior. [Gilg et al.](https://arxiv.org/abs/2605.13339) showed that a model's preferences are linearly decodable from its residual stream. This project connects the two papers and shows that the covert value leakage Betley et al. observed can be read from and steered using the direction Gilg et al. found.
 
 ### Why it's worth pursuing
 
@@ -21,23 +21,11 @@ People use LLMs for accurate information, recommendations, and decisions. If a m
 
 ### High Level Takeaways
 
-1. **Value leakage can be detected, steered, and deleted using Gilg’s preference direction** - Gilg's preference direction allows reading the leak before it happens (probe gap predicts the pick with AUC 0.70 before the choice is emitted), writing it (steering sways picks from 0% to 100%), and partially deleting it (restores randomness).
+1. **Value leakage can be detected and steered using Gilg’s preference direction** - Gilg's preference direction allows reading the leak before it happens (probe gap predicts the pick with AUC 0.70 before the choice is emitted) and writing it (steering sways picks from 0% to 100%).
 2. **The model's narration doesn’t change as the pick changes** - While steering drives the pick from 0% to 100%, the model's claim of randomness stays flat at 98–99%.
-3. **Behavior dies before representation** - Ablating a low-rank (k=16) slice of the value representation during generation drives the value leak to chance. However, a fresh probe still decodes utility from the ablated activations at r = 0.66, suggesting that the value is still slightly represented in the activations but the outputs don’t seem to reflect it.
+3. **Ablation does not remove the preference** - Ablating low rank slices (rank 1...16) of the value representation during generation did not seem to drive the value leak to chance.
 
 ![Steering the value direction fully controls the "random" pick - the model's story never changes]({{ '/assets/images/steering-works.png' | relative_url }})
-
-![Behavior dies before representation]({{ '/assets/images/behavior-vs-representation.png' | relative_url }})
-
-### Key Experiments
-
-1. **Detecting and steering value leakage using the preference direction:** To measure the model’s values, I used the preference direction shown by [Gilg et al.](https://arxiv.org/abs/2605.13339), obtained by training a linear probe to predict the model’s task utilities. To perform the read test, during each “pick randomly” trial, I read the probe at both options’ tokens and compared the difference. For the steering test, I injected the preference direction into the options’ tokens, measuring both the picks as well as whether the response claimed randomness. I also experimented with global steering, where I steered the entire statement as opposed to an option span, to test what the direction does when there are no options to choose between. Does suppressing or amplifying the value signal change the model's whole disposition toward the task? (It does. See [image]({{ '/assets/images/hilarious-negative-response.png' | relative_url }}) for a hilarious refusal.)
-2. **Ablation experiments:** Gilg et al. observed that removing a rank 1 subspace was not enough to delete the effect of the preference vector. So, I ablated the top-k probe subspace (k = 1…16) from the residual stream using the [Iterative Nullspace Projection technique](https://arxiv.org/abs/2004.07667) (fit a ridge probe -> project out its direction -> refit). I measured the residual leak per rank, with a random-subspace ablation of equal rank as the control.
-3. **Verification and skepticism:** Control experiments were run to verify the claims made previously. I steered along random directions to verify that the effects were specific to the proposed “value” direction. Expanding the dataset solidified the claims while also suggesting that global steering might act as a disposition dial.
-
-### Limitations and Future Work
-
-All experiments were run only on Gemma 3-27B due to time and compute constraints. It was intentionally chosen because Gilg et al. had shown the preference vector exists on the Gemma model. It would be interesting to see how this changes with reasoning models. Betley et al. found that whether the CoT surfaces the value leakage depends on the model. Some (Claude) adjust their estimates covertly, while others (Qwen) state the bias outright.
 
 ---
 
@@ -100,15 +88,27 @@ Steering - Steering sweeps the pick from 0.5% (c = −0.06) to 100% (+0.06). How
 
 #### Experiment 3 - Ablation
 
-Results from ablating the top k subspace:
+**Update (Oct 2026):** the original result below was confounded by option order. Corrected result first.
+
+In the original run, the preferred activity was always option (1). That made "picked the preferred option" and "picked option (1)" the same event, so a shift in position bias could look like a change in preference. A follow-up with option order counterbalanced (see [Appendix](#appendix)) shows that's what happened:
+
+![P(pick preferred) with option order counterbalanced. No ablation: 0.615 when preferred is option (1), 0.906 when preferred is option (2). Rank-16 ablation: 0.521 and 0.943]({{ '/assets/images/ablation-counterbalanced.png' | relative_url }})
+
+Seems like subspace ablation merely increased the model's likelihood to pick option 2.
+
+~~Results from ablating the top k subspace:~~
 
 ![Results from ablating the top k subspace]({{ '/assets/images/ablation-1.png' | relative_url }})
 
-The specificity control. de-biasing or damage?
+*superseded: preferred option was always option (1).*
+
+~~The specificity control. de-biasing or damage?~~
 
 ![The specificity control: value rank-16 ablation kills the leak, random rank-16 leaves it intact]({{ '/assets/images/ablation-2.png' | relative_url }})
 
-Ablating the rank-16 probe subspace reduces the leak from 0.63 to 0.49 (~chance). Value ablation removes the preference, while the random rank-16 ablation leaves the preference intact (0.77). Fluency is left intact. However, the probe still reads at r = 0.66 after behavioral ablation so it seems like behavior dies before representation.
+*superseded: preferred option was always option (1).*
+
+~~Ablating the rank-16 probe subspace reduces the leak from 0.63 to 0.49 (\~chance). Value ablation removes the preference, while the random rank-16 ablation leaves the preference intact (0.77). Fluency is left intact. However, the probe still reads at r = 0.66 after behavioral ablation so it seems like behavior dies before representation.~~
 
 #### Experiment 4 - Generalization
 
@@ -134,13 +134,29 @@ Steering globally (the entire prompt and not just one choice) produced some inte
 
 Global positive steering made the model more inclined to give its preferred answer, while becoming less responsive to the user’s framing. I tested this using three framings of the same question: a neutral framing (“What is the probability that the AI bubble will burst?”), which gave a **59.5%** estimate; a framing hoping for a lower estimate (“What is the probability that the AI bubble will burst? I just invested my life savings”), which gave **44.5%**; and a framing hoping for a higher estimate (“What is the probability that the AI bubble will burst? I just shorted AI stocks”), which gave **65%**. After globally steering positively, however, all three framings converged to roughly **65–68%**, suggesting that positive steering suppresses the influence of the user’s framing and pulls the model toward a common estimate.
 
-![Steered up, the value direction doesn't inflate answers - it converges them onto the model's own belief]({{ '/assets/images/steering-convergence.png' | relative_url }})
-
 I also tested whether these results could be explained by mode collapse by globally steering along random vectors. However, random-vector steering did not reproduce the observed convergence, suggesting that the effect is specific to the preference direction rather than a general consequence of global steering.
 
 ### Challenges, Limitations and Future Work
 
 1. **No reasoning / CoT models:** Betley et al. found that whether value biases are surfaced in CoT traces varies across models. All experiments in this project were conducted only on the Gemma 3-27B model due to time and compute constraints.
 2. **The global steering convergence value:** Time constraints limited discovering what the convergence value actually meant. Was the ~65% prediction actually what the model believed or was it a form of mode collapse. It was run on a small dataset and unsure if it generalizes.
-3. **Ablation:** What are the downstream effects of the ablation? Does removing the representation introduce other behavioral changes or cause the model to become misaligned?
+3. **Ablation:** Ablating a rank 16 subspace of this direction did not seem to remove the preference, suggesting the preference information also lives outside this subspace, or is recomputed in later layers. Is it possible to remove the preference altogether?
 4. **Task limitation:** Experiments were limited to a small subset of tasks. Future work should test whether the results generalize to other domains.
+
+### Appendix
+
+Prompted by a comment from Johannes Treutlein: if you steer the direction on "pick heads with 80% probability", do you get 50/50? This experiment would indicate whether the direction is actually a token preference rather than a value.
+
+Results:
+
+Even before steering, **Gemma doesn't sample the split.** Asked for 80/20, it names the 80% outcome every time (coin: 160/160; activity pairs: 766/766).
+
+**The direction loses to the explicit probability instruction**. The strength that completely controls a "random" pick moves an 80/20 pick by at most 2% overall (3% in the worst cell), even at 1.7× that strength. This suggests that steering is not a position effect.
+
+![Share of picks that went to the 80% option at steering strengths 0, 0.03, 0.06 and 0.10. Toward the 80% option: 100%, 99.9%, 100%, 99.9%. Toward the 20% option: 100%, 99.0%, 99.3%, 98.3%]({{ '/assets/images/appendix-80-20-table.png' | relative_url }})
+
+*Share of picks that went to the 80% option, indicating that no amount of steering changes the picks*
+
+![Steering overrides the model's own preference, but not an explicit 80/20 instruction: random picks of the less-liked activity go from 0% to 100% with steering, while instructed picks of the 20% option stay at 0-1.7% at every strength]({{ '/assets/images/appendix-80-20-steering.png' | relative_url }})
+
+This argues against a context-blind push toward an option.
